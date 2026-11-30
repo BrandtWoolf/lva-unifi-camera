@@ -2,7 +2,6 @@
 
 Times are seconds on an arbitrary monotonic clock. Levels are dBFS, so a
 larger (less negative) number means the camera heard the speaker better.
-The scenario numbers refer to the test plan in BUILD.md, section 6.
 """
 
 import itertools

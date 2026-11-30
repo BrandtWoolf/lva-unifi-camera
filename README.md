@@ -58,7 +58,7 @@ optional configuration options** is switched on. No YAML is involved.
 - A camera stuck in "listening" with no progress from Home Assistant is reset
   after 15 seconds.
 - Every decision, every playback and its camera are written to the add-on
-  log, so the behaviour can be tuned. The design is in [BUILD.md](BUILD.md).
+  log, so the behaviour can be tuned.
 
 The app's **Documentation** tab has the full reference. The standalone Docker
 stack below remains single-camera.
