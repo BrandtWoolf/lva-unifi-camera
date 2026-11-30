@@ -1,5 +1,5 @@
 name: UniFi Camera Voice Assistant
-version: "0.1.3"
+version: "0.2.0"
 slug: unifi_camera_voice
 description: Turn a UniFi Protect camera into a Home Assistant Assist satellite
 url: https://github.com/BrandtWoolf/lva-unifi-camera
@@ -13,26 +13,64 @@ privileged:
 ports:
   "6053/tcp": 6053
   "6055/tcp": 6055
+  "6063/tcp": 6063
+  "6073/tcp": 6073
+  "6083/tcp": 6083
 ports_description:
-  "6053/tcp": ESPHome API
-  "6055/tcp": Linux Voice Assistant peripheral API
+  "6053/tcp": ESPHome API (camera 1)
+  "6055/tcp": Linux Voice Assistant peripheral API (camera 1)
+  "6063/tcp": ESPHome API (camera 2)
+  "6073/tcp": ESPHome API (camera 3)
+  "6083/tcp": ESPHome API (camera 4)
 options:
   rtsp_url: ""
   protect_camera: ""
+  client_name: unifi-camera-satellite
+  camera_2_rtsp_url: ""
+  camera_2_protect_camera: ""
+  camera_2_name: ""
   protect_controller: ""
   protect_username: ""
   protect_password: ""
   verify_tls: false
-  client_name: unifi-camera-satellite
   mic_rate: 16000
   debug_logging: false
 schema:
   rtsp_url: str
   protect_camera: str
+  client_name: str
+  camera_2_rtsp_url: str?
+  camera_2_protect_camera: str?
+  camera_2_name: str?
+  camera_3_rtsp_url: str?
+  camera_3_protect_camera: str?
+  camera_3_name: str?
+  camera_4_rtsp_url: str?
+  camera_4_protect_camera: str?
+  camera_4_name: str?
   protect_controller: str
   protect_username: str
   protect_password: password
   verify_tls: bool
-  client_name: str
   mic_rate: int
   debug_logging: bool
+  wake_model: str?
+  listening_timeout_s: int(0,300)?
+  preroll_ms: int(0,1500)?
+  camera_1_group: str?
+  camera_2_group: str?
+  camera_3_group: str?
+  camera_4_group: str?
+  camera_1_gain_offset_db: float?
+  camera_2_gain_offset_db: float?
+  camera_3_gain_offset_db: float?
+  camera_4_gain_offset_db: float?
+  arbitration_enabled: bool?
+  arbitration_window_ms: int(50,2000)?
+  arbitration_tie_margin_db: float(0,12)?
+  arbitration_confidence_weight_db: float(0,24)?
+  arbitration_energy_window_ms: int(200,2000)?
+  arbitration_echo_tail_ms: int(0,10000)?
+  arbitration_presence: list(protect|none)?
+  arbitration_presence_hold_s: int(0,120)?
+  arbitration_log_decisions: bool?

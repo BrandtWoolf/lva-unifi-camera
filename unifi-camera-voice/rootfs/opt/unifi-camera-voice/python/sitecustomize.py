@@ -1,14 +1,17 @@
-"""Keep Linux Voice Assistant's ESPHome identity stable across containers."""
+"""Loaded by Python at start-up when this directory is on PYTHONPATH.
+
+The add-on puts it there only for Linux Voice Assistant processes that should
+carry the camera hook (see ucv/lva_hook.py). Arming is cheap and does nothing
+until LVA imports its satellite module; any failure leaves LVA untouched.
+"""
 
 import os
-import re
+import sys
 
-stable_mac = os.environ.get("LVA_MAC_ADDRESS")
+if os.environ.get("UCV_CAMERA_ID"):
+    try:
+        from ucv import lva_hook
 
-if stable_mac:
-    if not re.fullmatch(r"[0-9a-f]{2}(?::[0-9a-f]{2}){5}", stable_mac):
-        raise RuntimeError("LVA_MAC_ADDRESS must be a lowercase MAC address")
-
-    import getmac
-
-    getmac.get_mac_address = lambda *args, **kwargs: stable_mac
+        lva_hook.arm()
+    except Exception as error:  # pylint: disable=broad-except
+        print(f"[unifi-camera-voice] Camera hook unavailable ({error}); running as stock Linux Voice Assistant.", file=sys.stderr)

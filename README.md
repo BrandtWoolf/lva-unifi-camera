@@ -23,6 +23,9 @@ The repository can be installed directly as a custom Home Assistant app
 6. Create a Home Assistant voice assistant, then add the ESPHome integration
    using the Home Assistant host's LAN IP and port `6053`.
 
+The add-on can also run up to four cameras, each as its own Assist satellite;
+see [Multiple cameras](#multiple-cameras-add-on).
+
 The add-on combines the microphone bridge, Linux Voice Assistant, and speaker
 bridge in one container because Home Assistant OS apps cannot run a Compose
 stack. LVA downloads and configuration persist in the app's private data
@@ -31,12 +34,50 @@ directory and are included in Home Assistant backups.
 See the app's **Documentation** tab for the complete setup and credential
 requirements.
 
+### Multiple cameras (add-on)
+
+The app's **Configuration** tab has a set of plain fields per camera: RTSP(S)
+URL, name in UniFi Protect, and name in Home Assistant. Fill in **Camera 2**
+to add a second camera. Camera 3 and Camera 4 appear when **Show unused
+optional configuration options** is switched on. No YAML is involved.
+
+- Each camera is a separate ESPHome device on its own port: `6053` for
+  Camera 1, then `6063`, `6073` and `6083`. Add the ESPHome integration once
+  per camera. The add-on log prints each camera's port.
+- Camera 1 is the same Home Assistant device whether or not other cameras are
+  filled in, so adding a camera never disturbs an existing setup.
+- A satellite is tied to the position its camera is entered in. Keep each
+  camera in its position; URLs and names can change freely.
+- When several cameras hear the wake word, the one that heard it best
+  answers and the others stay quiet. A conversation belongs to the camera
+  that started it: while it is listening, thinking, speaking or waiting for a
+  follow-up, the other cameras ignore the wake word.
+- A near-tie goes to the camera on which UniFi Protect is detecting a person.
+- A command spoken straight after the wake word keeps its first word: the
+  answering camera first sends the audio from the moment the wake word ended.
+- A camera stuck in "listening" with no progress from Home Assistant is reset
+  after 15 seconds.
+- Every decision, every playback and its camera are written to the add-on
+  log, so the behaviour can be tuned.
+
+The app's **Documentation** tab has the full reference. The standalone Docker
+stack below remains single-camera.
+
 ### Test the add-on locally
 
-Run the isolated startup smoke test:
+Run the isolated startup smoke test, which starts the add-on with one camera
+and then with two:
 
 ```sh
 ./test-addon.sh
+```
+
+Run the unit tests for the configuration, identity and camera-selection logic
+(needs `pytest`, not Docker):
+
+```sh
+python3 -m pytest tests/
+node --test tests/js/
 ```
 
 To test with a real camera, copy and fill in the options template, then run:
@@ -47,8 +88,9 @@ chmod 600 options.json
 ./test-addon.sh --run options.json
 ```
 
-The real-camera test publishes ESPHome on host port `16053` and the peripheral
-API on `16055`, so it can run beside the standalone Compose stack. Override
+The real-camera test publishes ESPHome on host port `16053` (further cameras
+on `16063`, `16073` and `16083`) and the peripheral API on `16055`, so it can
+run beside the standalone Compose stack. Override
 them with `ADDON_ESPHOME_PORT` and `ADDON_PERIPHERAL_PORT`. Test data is
 temporary and removed when the container stops.
 
@@ -114,6 +156,7 @@ tested.
 | Device | Microphone | Speaker talkback | Status |
 |---|---|---|---|
 | UniFi Protect G4 Instant | Yes | Yes | Tested and supported |
+| UniFi AI 360 | Yes | Yes | Tested as a single camera |
 
 Other UniFi Protect cameras are currently unverified. A camera must provide an
 audio-enabled RTSP(S) stream and report speaker talkback support through the
@@ -272,9 +315,18 @@ request that produces speech. Watch the bridge while testing:
 docker compose logs -f speaker-bridge linux-voice-assistant
 ```
 
-The speaker bridge should log that it connected to the exact camera and show
-the camera-provided AAC format. If it repeatedly reconnects, check the local
-account, Full Management permission, camera name, and speaker support.
+The speaker bridge should log that it connected to the exact camera, the
+audio format it sends next to the one the camera asks for, and that its
+talkback test passed. If it repeatedly reconnects, check the local account,
+Full Management permission, camera name, and speaker support.
+
+Every playback is then logged with its level and what was sent to Protect:
+
+```text
+[speaker-bridge] playing on "Kitchen" (from lva_out.monitor)
+[speaker-bridge] finished playing on "Kitchen" after 3.4 s: peak -3.1 dBFS, RMS -17.8 dBFS; 89 AAC frames (27.4 kB) sent to Protect
+[speaker-bridge] talkback session to "Kitchen" closed after 11.6 s: sent 251 AAC frames (41.9 kB); it opened in 140 ms
+```
 
 ## Daily commands
 
@@ -401,6 +453,16 @@ appear hung. Re-run `./start.sh --configure` to restore known-working defaults.
 - Run `./start.sh --configure` after changing credentials.
 - Confirm the camera reports speaker support in `speaker-bridge` logs.
 
+### The bridge logs a playback but the camera stays silent
+
+The `finished playing` line says how loud the audio was and how much of it was
+sent. `NOTHING was sent to Protect`, or a `talkback session ... failed` line,
+means no talkback session could be opened. A level marked `very quiet` means
+the audio left the assistant almost silent: check the satellite's volume in
+Home Assistant. A normal level and frame count mean the audio reached Protect:
+check the camera's speaker volume there, and the bridge's startup line for a
+warning that the camera asks for a codec the bridge does not send.
+
 ### PulseAudio state appears stale
 
 First recreate the containers and shared runtime volume:
@@ -426,7 +488,9 @@ intend to reset LVA preferences/models.
 - Use wired Ethernet where possible and keep the Docker host/controller/camera
   on a low-latency LAN.
 - RTSP microphone input commonly adds roughly 1–2 seconds before processing.
-- The bridge keeps talkback connected and uses low-buffer capture/encoding, but
+- The bridge opens a talkback session when a sound starts, keeps it for a few
+  seconds after the last one, and uses low-buffer capture/encoding. Audio from
+  the moment the session is being opened is held and sent once it is up.
   Protect and camera firmware add their own latency.
 - Check host CPU pressure, packet loss, and repeated reconnects in both bridge
   logs.
@@ -444,6 +508,9 @@ better built-in echo handling.
 
 - `repository.yaml` - Home Assistant custom app repository metadata
 - `unifi-camera-voice/` - installable Home Assistant OS app
+- `unifi-camera-voice/rootfs/opt/unifi-camera-voice/python/ucv/` - multi-camera
+  configuration, per-camera identity, and camera-selection logic
+- `tests/` - unit tests for `ucv/`
 - `test-addon.sh` - local image build, smoke test, and real-camera test runner
 - `start.sh` - safe first-run configuration, update/start, and health waiting
 - `docker-compose.yml` - LVA, bridge services, health checks, and named volumes
